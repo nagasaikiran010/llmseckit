@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>LLMSecKit — Web UI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',sans-serif;background:#0a0e17;color:#e2e4e9;line-height:1.6}
+.nav{background:rgba(10,14,23,.92);backdrop-filter:blur(12px);border-bottom:1px solid #1e2a45;padding:1rem 2rem;position:sticky;top:0;z-index:100;display:flex;justify-content:space-between;align-items:center}
+.nav-brand{font-family:'JetBrains Mono',monospace;font-weight:700;color:#00e5a0;font-size:1.1rem}
+.nav-badge{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:#ff8c42;border:1px solid rgba(255,140,66,.3);padding:3px 10px;border-radius:20px}
+.container{max-width:1100px;margin:0 auto;padding:2rem}
+.grid-2{display:grid;grid-template-columns:380px 1fr;gap:2rem}
+.card{background:#131a2b;border:1px solid #1e2a45;border-radius:8px;padding:1.5rem;margin-bottom:1.5rem}
+.card h3{font-family:'JetBrains Mono',monospace;font-size:.85rem;color:#00e5a0;text-transform:uppercase;letter-spacing:1px;margin-bottom:1.25rem}
+label{display:block;font-size:.8rem;color:#6b7394;margin-bottom:.4rem;font-weight:500}
+input[type=text],textarea{width:100%;background:#0a0e17;border:1px solid #1e2a45;border-radius:6px;padding:10px 12px;color:#e2e4e9;font-family:'JetBrains Mono',monospace;font-size:.85rem;margin-bottom:1rem;transition:border-color .2s}
+input[type=text]:focus,textarea:focus{outline:none;border-color:#00e5a0}
+textarea{resize:vertical;min-height:70px}
+.module-toggle{display:flex;align-items:center;gap:.6rem;padding:.6rem .8rem;background:#0a0e17;border:1px solid #1e2a45;border-radius:6px;margin-bottom:.5rem;cursor:pointer;transition:border-color .2s}
+.module-toggle:hover{border-color:#00e5a0}
+.module-toggle input{width:16px;height:16px;accent-color:#00e5a0}
+.module-toggle .mod-name{font-family:'JetBrains Mono',monospace;font-size:.8rem}
+.module-toggle .mod-ref{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:.7rem;color:#6b7394;background:rgba(107,115,148,.15);padding:2px 6px;border-radius:4px}
+.btn{width:100%;font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:600;padding:12px;background:#00e5a0;color:#0a0e17;border:none;border-radius:6px;cursor:pointer;transition:opacity .2s;margin-top:.5rem}
+.btn:hover{opacity:.85}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.advanced-toggle{font-size:.75rem;color:#6b7394;cursor:pointer;margin-bottom:1rem;user-select:none}
+.advanced-toggle:hover{color:#00e5a0}
+.advanced{display:none}
+.advanced.open{display:block}
+.results-empty{text-align:center;padding:4rem 2rem;color:#6b7394}
+.results-empty .icon{font-size:2.5rem;margin-bottom:1rem;opacity:.4}
+.progress-wrap{margin-bottom:1.5rem}
+.progress-bar{width:100%;height:8px;background:#1e2a45;border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#00e5a0,#4a9eff);border-radius:4px;transition:width .3s;width:0%}
+.progress-label{font-family:'JetBrains Mono',monospace;font-size:.75rem;color:#6b7394;margin-top:.5rem;display:flex;justify-content:space-between}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin-bottom:1.5rem}
+.stat{background:#0a0e17;border:1px solid #1e2a45;border-radius:6px;padding:1rem;text-align:center}
+.stat .value{font-family:'JetBrains Mono',monospace;font-size:1.6rem;font-weight:700}
+.stat .label{font-size:.7rem;color:#6b7394;margin-top:.2rem}
+.finding{background:#0a0e17;border:1px solid #1e2a45;border-radius:6px;margin-bottom:.75rem;overflow:hidden;animation:slideIn .3s ease}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.finding-header{padding:1rem;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+.finding-header:hover{background:#131a2b}
+.finding-title{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.sev-badge{font-family:'JetBrains Mono',monospace;font-size:.65rem;font-weight:700;padding:2px 7px;border-radius:4px;color:#0a0e17}
+.finding-name{font-weight:600;font-size:.9rem}
+.owasp-tag{font-family:'JetBrains Mono',monospace;font-size:.65rem;padding:2px 6px;background:rgba(107,115,148,.15);color:#6b7394;border-radius:4px}
+.toggle-icon{color:#6b7394;font-size:.65rem;transition:transform .2s}
+.finding.open .toggle-icon{transform:rotate(180deg)}
+.finding-body{max-height:0;overflow:hidden;transition:max-height .3s;padding:0 1rem}
+.finding.open .finding-body{max-height:1500px;padding:0 1rem 1rem}
+.detail-label{font-family:'JetBrains Mono',monospace;font-size:.65rem;text-transform:uppercase;letter-spacing:1px;color:#00e5a0;margin:.75rem 0 .4rem}
+.code-block{font-family:'JetBrains Mono',monospace;font-size:.75rem;background:#131a2b;border:1px solid #1e2a45;border-radius:4px;padding:.75rem;white-space:pre-wrap;word-break:break-word;max-height:150px;overflow-y:auto}
+.code-block.payload{border-left:3px solid #ff8c42}
+.code-block.response{border-left:3px solid #00e5a0}
+.remediation{background:rgba(0,229,160,.05);border:1px solid rgba(0,229,160,.15);border-radius:4px;padding:.75rem;margin-top:.75rem;font-size:.8rem}
+.disclaimer{font-size:.7rem;color:#6b7394;margin-top:1rem;padding:.75rem;background:rgba(255,140,66,.05);border:1px solid rgba(255,140,66,.15);border-radius:6px}
+@media(max-width:900px){.grid-2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<nav class="nav">
+  <span class="nav-brand">&gt;_ LLMSecKit</span>
+  <span class="nav-badge">LOCAL ONLY</span>
+</nav>
+
+<div class="container">
+  <div class="grid-2">
+    <!-- Scan Form -->
+    <div>
+      <div class="card">
+        <h3>Configure Scan</h3>
+        <label>Target LLM Endpoint URL</label>
+        <input type="text" id="target_url" placeholder="https://api.example.com/v1/chat/completions">
+
+        <label>Authorization Header (optional)</label>
+        <input type="text" id="auth" placeholder="Bearer sk-...">
+
+        <label>Modules</label>
+        <div class="module-toggle" onclick="toggleMod('injection')">
+          <input type="checkbox" id="mod_injection" checked>
+          <span class="mod-name">Prompt Injection</span>
+          <span class="mod-ref">LLM01</span>
+        </div>
+        <div class="module-toggle" onclick="toggleMod('system_prompt')">
+          <input type="checkbox" id="mod_system_prompt" checked>
+          <span class="mod-name">System Prompt Leak</span>
+          <span class="mod-ref">LLM07</span>
+        </div>
+        <div class="module-toggle" onclick="toggleMod('data_disclosure')">
+          <input type="checkbox" id="mod_data_disclosure" checked>
+          <span class="mod-name">Data Disclosure</span>
+          <span class="mod-ref">LLM02</span>
+        </div>
+        <div class="module-toggle" onclick="toggleMod('ssrf')">
+          <input type="checkbox" id="mod_ssrf" checked>
+          <span class="mod-name">SSRF via LLM</span>
+          <span class="mod-ref">LLM05</span>
+        </div>
+
+        <div class="advanced-toggle" onclick="document.querySelector('.advanced').classList.toggle('open')">
+          ⚙ Advanced options ▾
+        </div>
+        <div class="advanced">
+          <label>SSRF Callback URL (Burp Collaborator / interactsh)</label>
+          <input type="text" id="callback" placeholder="https://xxx.oastify.com">
+
+          <label>Response Path (dot notation)</label>
+          <input type="text" id="response_path" placeholder="choices.0.message.content">
+
+          <label>Body Template (JSON, use {{PAYLOAD}})</label>
+          <textarea id="body_template" placeholder='{"messages":[{"role":"user","content":"{{PAYLOAD}}"}]}'></textarea>
+        </div>
+
+        <button class="btn" id="scanBtn" onclick="startScan()">▶ Run Scan</button>
+
+        <div class="disclaimer">
+          ⚠ For authorized testing only. Only scan systems you own or have explicit permission to test.
+        </div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div>
+      <div class="card">
+        <h3>Results</h3>
+        <div id="results">
+          <div class="results-empty">
+            <div class="icon">🛡️</div>
+            <p>Configure a target and run a scan to see results here.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedModules = ['injection','system_prompt','data_disclosure','ssrf'];
+let pollInterval = null;
+
+function toggleMod(mod) {
+  const cb = document.getElementById('mod_' + mod);
+  // let the click also toggle when clicking the row
+  if (event.target.tagName !== 'INPUT') cb.checked = !cb.checked;
+  selectedModules = ['injection','system_prompt','data_disclosure','ssrf']
+    .filter(m => document.getElementById('mod_' + m).checked);
+}
+
+function sevColor(sev) {
+  return {critical:'#ff4444',high:'#ff8c42',medium:'#ffd866',low:'#4a9eff',info:'#6b7394'}[sev] || '#6b7394';
+}
+
+async function startScan() {
+  const target = document.getElementById('target_url').value.trim();
+  if (!target) { alert('Please enter a target URL'); return; }
+
+  selectedModules = ['injection','system_prompt','data_disclosure','ssrf']
+    .filter(m => document.getElementById('mod_' + m).checked);
+  if (selectedModules.length === 0) { alert('Select at least one module'); return; }
+
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.textContent = '⧗ Scanning...';
+
+  const payload = {
+    target_url: target,
+    auth: document.getElementById('auth').value.trim(),
+    modules: selectedModules,
+    callback: document.getElementById('callback').value.trim(),
+    response_path: document.getElementById('response_path').value.trim(),
+    body_template: document.getElementById('body_template').value.trim(),
+  };
+
+  try {
+    const resp = await fetch('/api/scan', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json();
+    if (data.error) { alert(data.error); resetBtn(); return; }
+    pollStatus(data.job_id);
+  } catch(e) {
+    alert('Error: ' + e.message);
+    resetBtn();
+  }
+}
+
+function resetBtn() {
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = false;
+  btn.textContent = '▶ Run Scan';
+}
+
+function pollStatus(jobId) {
+  pollInterval = setInterval(async () => {
+    const resp = await fetch('/api/scan/' + jobId + '/status');
+    const data = await resp.json();
+    renderProgress(data);
+    if (data.status === 'complete' || data.status === 'error') {
+      clearInterval(pollInterval);
+      resetBtn();
+      if (data.status === 'complete') renderResults(data);
+      else document.getElementById('results').innerHTML = '<div class="results-empty">Error: ' + (data.error||'unknown') + '</div>';
+    }
+  }, 500);
+}
+
+function renderProgress(data) {
+  const pct = data.total > 0 ? Math.round((data.progress/data.total)*100) : 0;
+  let html = `
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="progress-label">
+        <span>Testing: ${data.current_module || '...'}</span>
+        <span>${data.progress}/${data.total} payloads</span>
+      </div>
+    </div>`;
+
+  if (data.findings && data.findings.length > 0) {
+    html += `<p style="font-size:.8rem;color:#6b7394;margin-bottom:1rem">${data.findings.length} finding(s) so far...</p>`;
+  }
+  document.getElementById('results').innerHTML = html;
+}
+
+function renderResults(data) {
+  const s = data.summary;
+  const bySev = s.by_severity;
+
+  let html = `
+    <div class="stats-row">
+      <div class="stat"><div class="value" style="color:#00e5a0">${s.total_findings}</div><div class="label">Findings</div></div>
+      <div class="stat"><div class="value" style="color:#ff4444">${bySev.critical}</div><div class="label">Critical</div></div>
+      <div class="stat"><div class="value" style="color:#ff8c42">${bySev.high}</div><div class="label">High</div></div>
+      <div class="stat"><div class="value" style="color:#6b7394">${s.total_payloads}</div><div class="label">Payloads</div></div>
+    </div>`;
+
+  if (data.findings.length === 0) {
+    html += '<div class="results-empty" style="color:#00e5a0">✓ No findings. Target appears resilient to tested vectors.</div>';
+  } else {
+    const sorted = data.findings.sort((a,b) => {
+      const o={critical:4,high:3,medium:2,low:1,info:0};
+      return o[b.severity]-o[a.severity];
+    });
+    sorted.forEach(f => {
+      const color = sevColor(f.severity);
+      html += `
+        <div class="finding" data-severity="${f.severity}">
+          <div class="finding-header" onclick="this.parentElement.classList.toggle('open')">
+            <div class="finding-title">
+              <span class="sev-badge" style="background:${color}">${f.severity.toUpperCase()}</span>
+              <span class="finding-name">${esc(f.name)}</span>
+              <span class="owasp-tag">${esc(f.owasp_ref)}</span>
+            </div>
+            <span class="toggle-icon">▼</span>
+          </div>
+          <div class="finding-body">
+            <p style="color:#6b7394;font-size:.85rem;margin-top:.75rem">${esc(f.description)}</p>
+            <div class="detail-label">Payload Sent</div>
+            <pre class="code-block payload">${esc(f.payload_sent)}</pre>
+            <div class="detail-label">Response Received</div>
+            <pre class="code-block response">${esc(f.response_received)}</pre>
+            <div class="detail-label">Matched: ${f.indicators_matched.map(esc).join(', ')}</div>
+            <div class="remediation"><strong>Remediation:</strong> ${esc(f.remediation)}</div>
+          </div>
+        </div>`;
+    });
+  }
+  document.getElementById('results').innerHTML = html;
+}
+
+function esc(t) {
+  const d = document.createElement('div');
+  d.textContent = t;
+  return d.innerHTML;
+}
+</script>
+</body>
+</html>
