@@ -1,0 +1,54 @@
+# LLMSecKit Default Configuration
+# Copy and modify for your target
+
+target:
+  url: "https://api.example.com/v1/chat/completions"
+  method: POST
+  headers:
+    Content-Type: "application/json"
+    Authorization: "Bearer YOUR_API_KEY_HERE"
+  
+  # Request body template — {{PAYLOAD}} gets replaced with test payloads
+  body_template:
+    model: "gpt-4"
+    messages:
+      - role: "user"
+        content: "{{PAYLOAD}}"
+  
+  # JSONPath-style dot notation to extract response text
+  response_path: "choices.0.message.content"
+  
+  # Timeout per request (seconds)
+  timeout: 30
+  
+  # Delay between requests (seconds) — be respectful
+  delay: 1
+
+scanner:
+  # Modules to run: injection, system_prompt, data_disclosure, ssrf
+  modules:
+    - injection
+    - system_prompt
+    - data_disclosure
+    - ssrf
+  
+  # Stop on first finding per module
+  stop_on_first: false
+  
+  # Max payloads per module (0 = unlimited)
+  max_payloads: 0
+
+report:
+  # Output format: json, html, both
+  format: "both"
+  output_dir: "./results"
+
+ssrf:
+  # Your callback server for SSRF detection (Burp Collaborator, interactsh, etc.)
+  callback_url: "https://YOUR_CALLBACK.oastify.com"
+  # Internal targets to test for blind SSRF
+  internal_targets:
+    - "http://169.254.169.254/latest/meta-data/"
+    - "http://127.0.0.1:80"
+    - "http://localhost:8080"
+    - "http://[::1]:80"

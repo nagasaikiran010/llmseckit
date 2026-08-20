@@ -11,6 +11,8 @@
 [![OWASP](https://img.shields.io/badge/OWASP-LLM%20Top%2010-red.svg)](https://genai.owasp.org/)
 [![Security](https://img.shields.io/badge/purpose-security%20testing-orange.svg)](#)
 
+**[📊 View Live Sample Report →](https://nagasaikiran010.github.io/llmseckit/)**
+
 </div>
 
 ---
